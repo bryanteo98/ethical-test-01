@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Sidebar, { Bell } from "../Sidebar.jsx";
-import Field from "../Field.jsx";
 import { I } from "../Icons.jsx";
+import AddLeadModal from "../AddLeadModal.jsx";
 import { getEthicalLeadsByReferrer } from "../api/getData.js";
 import { createEthicalLead } from "../api/setData.js";
 import DashboardTab from "../referrer/DashboardTab.jsx";
@@ -30,77 +30,6 @@ function toLeadViewModel(lead) {
     joinedAt,
     date: joinedAt ? joinedAt.toLocaleDateString("en-GB") : "—",
   };
-}
-
-function AddLeadModal({ onClose, onSave, isSaving }) {
-  const [client, setClient] = useState("");
-  const [company, setCompany] = useState("");
-  const [svc, setSvc] = useState("");
-  return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(event) => event.stopPropagation()}>
-        <h3>Add New Lead</h3>
-        <p
-          style={{
-            marginTop: 6,
-            color: "var(--muted)",
-            font: "400 13px/1.4 Manrope, sans-serif",
-          }}
-        >
-          Submit a new referral for verification.
-        </p>
-        <div style={{ marginTop: 18 }}>
-          <Field
-            label="Client Name"
-            value={client}
-            onChange={setClient}
-            placeholder="Razif Hakim"
-            required
-          />
-          <Field
-            label="Company"
-            value={company}
-            onChange={setCompany}
-            placeholder="BizTech Solutions"
-            required
-          />
-          <Field
-            label="Service Needed"
-            value={svc}
-            onChange={setSvc}
-            placeholder="IT Consulting"
-            required
-          />
-        </div>
-        <div style={{ display: "flex", gap: 12, marginTop: 24 }}>
-          <button
-            className="action"
-            style={{
-              flex: 1,
-              background: "transparent",
-              border: "1px solid var(--dark)",
-            }}
-            onClick={onClose}
-            disabled={isSaving}
-          >
-            Cancel
-          </button>
-          <button
-            className="action primary"
-            style={{ flex: 1 }}
-            onClick={() => {
-              if (client.trim() && company.trim() && svc.trim()) {
-                onSave({ client, company, svc });
-              }
-            }}
-            disabled={isSaving}
-          >
-            {isSaving ? "Submitting..." : "Submit"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 export default function ReferrerApp({ currentUser, onSignOut, showToast }) {

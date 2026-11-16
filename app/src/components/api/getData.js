@@ -41,3 +41,21 @@ export async function getEthicalLeadsByReferrer(referrerId) {
 
   return data;
 }
+
+export async function getEthicalLeadsByPartner(partnerId) {
+  if (partnerId == null || partnerId === "") {
+    throw new Error("Partner record is missing an identifier");
+  }
+
+  const { data, error } = await supabase
+    .from("Ethical_lead")
+    .select("*")
+    .eq("partner_id", partnerId);
+
+  if (error) {
+    console.error("Error fetching Ethical_lead rows:", error);
+    throw error;
+  }
+
+  return data;
+}

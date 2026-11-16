@@ -315,25 +315,32 @@ export async function updatePartnerFirstLoginProfile(user, profile) {
 
 export async function createEthicalLead({
   referrerId,
+  partnerId,
   fullName,
   company,
   serviceCategory,
 }) {
-  if (referrerId == null || referrerId === "") {
-    throw new Error("Referrer record is missing an identifier");
+  if (
+    (referrerId == null || referrerId === "") &&
+    (partnerId == null || partnerId === "")
+  ) {
+    throw new Error("Lead owner record is missing an identifier");
   }
   if (!fullName?.trim() || !company?.trim() || !serviceCategory?.trim()) {
     throw new Error("Client name, company, and service needed are required");
   }
 
+  const lead = {
+    full_name: fullName.trim(),
+    company: company.trim(),
+    service_category: serviceCategory.trim(),
+  };
+  if (partnerId != null && partnerId !== "") lead.partner_id = partnerId;
+  if (referrerId != null && referrerId !== "") lead.referrer_id = referrerId;
+
   const { data, error } = await supabase
     .from("Ethical_lead")
-    .insert({
-      referrer_id: referrerId,
-      full_name: fullName.trim(),
-      company: company.trim(),
-      service_category: serviceCategory.trim(),
-    })
+    .insert(lead)
     .select()
     .single();
 

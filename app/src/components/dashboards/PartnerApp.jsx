@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar, { Bell } from "../Sidebar.jsx";
-import { I } from "../Icons.jsx";
 import Field from "../Field.jsx";
-import { updatePartnerFirstLoginProfile } from "../api/setData.js";
+import { I } from "../Icons.jsx";
+import AddLeadModal from "../AddLeadModal.jsx";
+import { getEthicalLeadsByPartner } from "../api/getData.js";
+import { createEthicalLead, updatePartnerFirstLoginProfile } from "../api/setData.js";
 import DashboardTab from "../partner/DashboardTab.jsx";
 import LeadsTab from "../partner/LeadsTab.jsx";
 import InvoicesTab from "../partner/InvoicesTab.jsx";
@@ -15,6 +17,9 @@ export default function PartnerApp({
   showToast,
 }) {
   const [active, setActive] = useState("dashboard");
+  const [showAdd, setShowAdd] = useState(false);
+  const [isSavingLead, setIsSavingLead] = useState(false);
+  const [leads, setLeads] = useState([]);
   const [profile, setProfile] = useState({
     ssm_no: currentUser?.ssm_no || "",
     industry: currentUser?.industry || "",
@@ -23,38 +28,6 @@ export default function PartnerApp({
   });
   const [errors, setErrors] = useState({});
   const [savingProfile, setSavingProfile] = useState(false);
-  const leads = [
-    {
-      client: "Razif Hakim",
-      company: "BizTech Solutions",
-      email: "razif@biztech.my",
-      svc: "IT Consulting",
-      referrer: "Ahmad Rizal",
-      status: "completed",
-      date: "10/10/2024",
-      detail: "Lorem Ipsum is simply dummy text…",
-    },
-    {
-      client: "Farah Liana",
-      company: "Global Traders Sdn Bhd",
-      email: "farah@globaltraders.my",
-      svc: "Corporate Law",
-      referrer: "Ahmad Rizal",
-      status: "ongoing",
-      date: "10/10/2024",
-      detail: "Lorem Ipsum is simply dummy text…",
-    },
-    {
-      client: "Lim Chong",
-      company: "Crystal Events",
-      email: "lim@crystal.my",
-      svc: "Software Dev",
-      referrer: "Siti Nora",
-      status: "ongoing",
-      date: "12/11/2024",
-      detail: "Custom CRM build for events business.",
-    },
-  ];
   const nav = [
     { id: "dashboard", label: "Dashboard", icon: I.grid },
     { id: "leads", label: "Assigned Leads", icon: I.swap },
@@ -66,6 +39,83 @@ export default function PartnerApp({
     name: companyName,
     role: "Partner",
     initial: companyName.charAt(0).toUpperCase(),
+  };
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    const fetchLeads = async () => {
+      if (currentUser?.id == null) {
+        setLeads([]);
+        return;
+      }
+
+      try {
+        const records = await getEthicalLeadsByPartner(currentUser.id);
+        if (isCurrent) {
+          setLeads(
+            (records ?? []).map((lead) => {
+              const date = new Date(lead.joined_at || lead.created_at || lead.submitted_at);
+              const validDate = !Number.isNaN(date.getTime());
+              return {
+                client: lead.full_name,
+                company: lead.company,
+                email: lead.email || "—",
+                svc: lead.service_category,
+                referrer: lead.referrer_name || "—",
+                status: String(lead.status || "pending").toLowerCase(),
+                date: validDate ? date.toLocaleDateString("en-GB") : "—",
+                detail: lead.detail || lead.description || "",
+              };
+            }),
+          );
+        }
+      } catch (error) {
+        console.error("Failed to fetch partner leads:", error);
+        if (isCurrent) {
+          setLeads([]);
+          showToast(error.message || "Unable to load your leads");
+        }
+      }
+    };
+
+    fetchLeads();
+    return () => {
+      isCurrent = false;
+    };
+  }, [currentUser?.id, showToast]);
+
+  const saveLead = async ({ client, company, svc }) => {
+    setIsSavingLead(true);
+    try {
+      const savedLead = await createEthicalLead({
+        partnerId: currentUser?.id,
+        fullName: client,
+        company,
+        serviceCategory: svc,
+      });
+      const date = new Date(savedLead.joined_at || savedLead.created_at || savedLead.submitted_at);
+      setLeads((currentLeads) => [
+        {
+          client: savedLead.full_name,
+          company: savedLead.company,
+          email: savedLead.email || "—",
+          svc: savedLead.service_category,
+          referrer: savedLead.referrer_name || "—",
+          status: String(savedLead.status || "pending").toLowerCase(),
+          date: Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-GB"),
+          detail: savedLead.detail || savedLead.description || "",
+        },
+        ...currentLeads,
+      ]);
+      setShowAdd(false);
+      showToast("Lead submitted");
+    } catch (error) {
+      console.error("Failed to submit partner lead:", error);
+      showToast(error.message || "Unable to submit lead");
+    } finally {
+      setIsSavingLead(false);
+    }
   };
 
   const requiresProfileSetup =
@@ -202,14 +252,28 @@ export default function PartnerApp({
           <DashboardTab
             leads={leads}
             companyName={companyName}
+            onAddLead={() => setShowAdd(true)}
             onViewLeads={() => setActive("leads")}
             onViewInvoices={() => setActive("invoices")}
             showToast={showToast}
           />
         )}
-        {active === "leads" && <LeadsTab leads={leads} showToast={showToast} />}
+        {active === "leads" && (
+          <LeadsTab
+            leads={leads}
+            showToast={showToast}
+            onAddLead={() => setShowAdd(true)}
+          />
+        )}
         {active === "invoices" && <InvoicesTab />}
         {active === "settings" && <SettingsTab user={currentUser} />}
+        {showAdd && (
+          <AddLeadModal
+            onClose={() => setShowAdd(false)}
+            onSave={saveLead}
+            isSaving={isSavingLead}
+          />
+        )}
       </main>
     </div>
   );

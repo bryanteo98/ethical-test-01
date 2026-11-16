@@ -5,6 +5,7 @@ import { I } from "../Icons.jsx";
 export default function DashboardTab({
   leads,
   companyName,
+  onAddLead,
   onViewLeads,
   onViewInvoices,
   showToast,
@@ -37,7 +38,13 @@ export default function DashboardTab({
           <div className="ftr">Successfully closed</div>
         </div>
       </div>
-      <div className="action-row" style={{ gridTemplateColumns: "1fr 1fr" }}>
+      <div
+        className="action-row"
+        style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}
+      >
+        <button className="action primary" onClick={onAddLead}>
+          <I.plus /> Add New Lead
+        </button>
         <button className="action" onClick={onViewLeads}>
           <I.user /> Assigned Leads — view &amp; manage all leads
         </button>

@@ -3,7 +3,7 @@ import { PageHead } from "../Sidebar.jsx";
 import StatusPill from "../StatusPill.jsx";
 import { I } from "../Icons.jsx";
 
-export default function LeadsTab({ leads, showToast }) {
+export default function LeadsTab({ leads, showToast, onAddLead }) {
   const [selected, setSelected] = useState(0);
   const [filter, setFilter] = useState("All");
   const visible = leads.filter(
@@ -15,6 +15,15 @@ export default function LeadsTab({ leads, showToast }) {
       <PageHead
         title="Assigned Leads"
         sub="Review and manage leads assigned to your organisation."
+        right={
+          <button
+            className="action primary"
+            style={{ padding: "10px 24px" }}
+            onClick={onAddLead}
+          >
+            <I.plus /> Add New Lead
+          </button>
+        }
       />
       <div className="ftabs">
         {["All", "Accepted", "Ongoing", "Completed", "Declined"].map((tab) => (
