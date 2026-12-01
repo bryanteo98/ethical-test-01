@@ -24,6 +24,8 @@ function toLeadViewModel(lead) {
   return {
     client: lead.full_name,
     company: lead.company,
+    email: lead.email || "—",
+    contactNo: lead.contact_no || "—",
     svc: lead.service_category,
     partner: lead.partner_name || "—",
     status: String(lead.status || "pending").toLowerCase(),
@@ -81,13 +83,15 @@ export default function ReferrerApp({ currentUser, onSignOut, showToast }) {
   }, [currentUser?.id, showToast]);
 
   const openAddLead = () => setShowAdd(true);
-  const saveLead = async ({ client, company, svc }) => {
+  const saveLead = async ({ client, company, email, contactNo, svc }) => {
     setIsSavingLead(true);
     try {
       const savedLead = await createEthicalLead({
         referrerId: currentUser?.id,
         fullName: client,
         company,
+        email,
+        contactNo,
         serviceCategory: svc,
       });
       setLeads((currentLeads) => [toLeadViewModel(savedLead), ...currentLeads]);

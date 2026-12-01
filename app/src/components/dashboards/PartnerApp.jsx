@@ -61,6 +61,7 @@ export default function PartnerApp({
                 client: lead.full_name,
                 company: lead.company,
                 email: lead.email || "—",
+                contactNo: lead.contact_no || "—",
                 svc: lead.service_category,
                 referrer: lead.referrer_name || "—",
                 status: String(lead.status || "pending").toLowerCase(),
@@ -85,13 +86,15 @@ export default function PartnerApp({
     };
   }, [currentUser?.id, showToast]);
 
-  const saveLead = async ({ client, company, svc }) => {
+  const saveLead = async ({ client, company, email, contactNo, svc }) => {
     setIsSavingLead(true);
     try {
       const savedLead = await createEthicalLead({
         partnerId: currentUser?.id,
         fullName: client,
         company,
+        email,
+        contactNo,
         serviceCategory: svc,
       });
       const date = new Date(savedLead.joined_at || savedLead.created_at || savedLead.submitted_at);
@@ -100,6 +103,7 @@ export default function PartnerApp({
           client: savedLead.full_name,
           company: savedLead.company,
           email: savedLead.email || "—",
+          contactNo: savedLead.contact_no || "—",
           svc: savedLead.service_category,
           referrer: savedLead.referrer_name || "—",
           status: String(savedLead.status || "pending").toLowerCase(),

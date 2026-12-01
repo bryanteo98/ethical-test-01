@@ -3,12 +3,6 @@ import Asterisk from "./Asterisk.jsx";
 import Field from "./Field.jsx";
 import { registerUser, signInUser } from "./api/setData.js";
 
-const ADMIN_LOGIN = {
-  email: "admin@gmail.com",
-  password: "adminadmin",
-  user: { full_name: "Administrator", email: "admin@gmail.com", role: "admin" },
-};
-
 export function AuthLeft({ mode, setPage }) {
   return (
     <div className="auth-left">
@@ -130,11 +124,7 @@ export function Login({ setPage, showToast, onAuth }) {
     if (Object.keys(err).length) return;
     setLoading(true);
     try {
-      const user =
-        email.trim().toLowerCase() === ADMIN_LOGIN.email &&
-        pw === ADMIN_LOGIN.password
-          ? ADMIN_LOGIN.user
-          : await signInUser({ email, password: pw });
+      const user = await signInUser({ email, password: pw });
       setLoading(false);
       const role = user.role || "referrer";
       showToast(`Signed in as ${role}`);

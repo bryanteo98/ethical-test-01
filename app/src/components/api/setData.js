@@ -318,6 +318,8 @@ export async function createEthicalLead({
   partnerId,
   fullName,
   company,
+  email,
+  contactNo,
   serviceCategory,
 }) {
   if (
@@ -326,13 +328,23 @@ export async function createEthicalLead({
   ) {
     throw new Error("Lead owner record is missing an identifier");
   }
-  if (!fullName?.trim() || !company?.trim() || !serviceCategory?.trim()) {
-    throw new Error("Client name, company, and service needed are required");
+  if (
+    !fullName?.trim() ||
+    !company?.trim() ||
+    !email?.trim() ||
+    !contactNo?.trim() ||
+    !serviceCategory?.trim()
+  ) {
+    throw new Error(
+      "Client name, company, email, contact number, and service needed are required",
+    );
   }
 
   const lead = {
     full_name: fullName.trim(),
     company: company.trim(),
+    email: email.trim().toLowerCase(),
+    contact_no: contactNo.trim(),
     service_category: serviceCategory.trim(),
   };
   if (partnerId != null && partnerId !== "") lead.partner_id = partnerId;

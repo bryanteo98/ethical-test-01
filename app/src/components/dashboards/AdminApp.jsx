@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import Sidebar, { Bell } from "../Sidebar.jsx";
 import { I } from "../Icons.jsx";
-import { getAllEthicalUsers, getAllEthicalPartners } from "../api/getData.js";
+import {
+  getAllEthicalLeads,
+  getAllEthicalPartners,
+  getAllEthicalUsers,
+} from "../api/getData.js";
 import { updateEthicalPartnerStatus } from "../api/setData.js";
 import OverviewTab from "../admin/OverviewTab.jsx";
 import UsersTab from "../admin/UsersTab.jsx";
@@ -15,6 +19,7 @@ export default function AdminApp({ onSignOut, showToast }) {
   const [active, setActive] = useState("overview");
   const [ethicalUsers, setEthicalUsers] = useState([]);
   const [ethicalPartners, setEthicalPartners] = useState([]);
+  const [ethicalLeads, setEthicalLeads] = useState([]);
   const unapprovedPartners = ethicalPartners.filter(
     (partner) => String(partner.status ?? "pending").trim().toLowerCase() !== "approved",
   );
@@ -68,6 +73,20 @@ export default function AdminApp({ onSignOut, showToast }) {
     fetchPartners();
   }, []);
 
+  useEffect(() => {
+    const fetchLeads = async () => {
+      try {
+        const leads = await getAllEthicalLeads();
+        setEthicalLeads(leads ?? []);
+      } catch (error) {
+        console.error("Failed to fetch ethical leads:", error);
+        showToast(error.message || "Unable to load leads");
+      }
+    };
+
+    fetchLeads();
+  }, [showToast]);
+
   const nav = [
     { id: "overview", label: "Overview", icon: I.grid },
     { id: "users", label: "Users", icon: I.user },
@@ -110,7 +129,13 @@ export default function AdminApp({ onSignOut, showToast }) {
             onApprovePartner={approvePartner}
           />
         )}
-        {active === "leads" && <LeadsTab />}
+        {active === "leads" && (
+          <LeadsTab
+            ethicalLeads={ethicalLeads}
+            ethicalUsers={ethicalUsers}
+            ethicalPartners={ethicalPartners}
+          />
+        )}
         {active === "invoices" && <InvoicesTab />}
         {active === "vouchers" && <VouchersTab />}
         {active === "withdrawals" && <WithdrawalsTab showToast={showToast} />}

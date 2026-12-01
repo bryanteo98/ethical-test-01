@@ -11,7 +11,7 @@ export default function LeadsTab({ leads, onAddLead, initialFilter = "All" }) {
     .filter(
       (lead) =>
         !search ||
-        (lead.client + lead.company + lead.svc)
+        (lead.client + lead.company + lead.email + lead.contactNo + lead.svc)
           .toLowerCase()
           .includes(search.toLowerCase()),
     );

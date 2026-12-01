@@ -101,6 +101,10 @@ export default function LeadsTab({ leads, showToast, onAddLead }) {
               <div className="v">{selectedLead.email}</div>
             </div>
             <div className="detail-row">
+              <div className="k">Contact Number</div>
+              <div className="v">{selectedLead.contactNo || "—"}</div>
+            </div>
+            <div className="detail-row">
               <div className="k">Service</div>
               <div className="v">{selectedLead.svc}</div>
             </div>

@@ -5,6 +5,8 @@ import { getAllEthicalPartners } from "./api/getData.js";
 export default function AddLeadModal({ onClose, onSave, isSaving }) {
   const [client, setClient] = useState("");
   const [company, setCompany] = useState("");
+  const [email, setEmail] = useState("");
+  const [contactNo, setContactNo] = useState("");
   const [svc, setSvc] = useState("");
   const [industries, setIndustries] = useState([]);
   const [isLoadingIndustries, setIsLoadingIndustries] = useState(true);
@@ -64,6 +66,22 @@ export default function AddLeadModal({ onClose, onSave, isSaving }) {
             placeholder="BizTech Solutions"
             required
           />
+          <Field
+            label="Email"
+            type="email"
+            value={email}
+            onChange={setEmail}
+            placeholder="client@example.com"
+            required
+          />
+          <Field
+            label="Contact Number"
+            type="tel"
+            value={contactNo}
+            onChange={setContactNo}
+            placeholder="0123456789"
+            required
+          />
           <div className="field-group">
             <div className="field-label">
               <span>
@@ -110,8 +128,14 @@ export default function AddLeadModal({ onClose, onSave, isSaving }) {
             className="action primary"
             style={{ flex: 1 }}
             onClick={() => {
-              if (client.trim() && company.trim() && svc.trim()) {
-                onSave({ client, company, svc });
+              if (
+                client.trim() &&
+                company.trim() &&
+                email.trim() &&
+                contactNo.trim() &&
+                svc.trim()
+              ) {
+                onSave({ client, company, email, contactNo, svc });
               }
             }}
             disabled={isSaving}
