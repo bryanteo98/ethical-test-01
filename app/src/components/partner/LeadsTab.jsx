@@ -3,7 +3,7 @@ import { PageHead } from "../Sidebar.jsx";
 import StatusPill from "../StatusPill.jsx";
 import { I } from "../Icons.jsx";
 
-export default function LeadsTab({ leads, showToast, onAddLead }) {
+export default function LeadsTab({ leads, onAddLead }) {
   const [selected, setSelected] = useState(0);
   const [filter, setFilter] = useState("All");
   const visible = leads.filter(
