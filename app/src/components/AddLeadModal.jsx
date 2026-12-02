@@ -64,7 +64,6 @@ export default function AddLeadModal({ onClose, onSave, isSaving }) {
             value={company}
             onChange={setCompany}
             placeholder="BizTech Solutions"
-            required
           />
           <Field
             label="Email"

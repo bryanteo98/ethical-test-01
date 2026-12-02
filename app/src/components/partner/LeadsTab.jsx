@@ -114,15 +114,6 @@ export default function LeadsTab({ leads, showToast, onAddLead }) {
                 <StatusPill status={selectedLead.status} />
               </div>
             </div>
-            <button
-              className="action primary"
-              style={{ marginTop: 16, width: "auto", padding: "12px 24px" }}
-              onClick={() =>
-                showToast("Invoice draft generated for " + selectedLead.client)
-              }
-            >
-              <I.doc /> Generate Invoice — fees submission
-            </button>
           </div>
         </div>
       )}
