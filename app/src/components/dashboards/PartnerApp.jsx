@@ -4,11 +4,32 @@ import Field from "../Field.jsx";
 import { I } from "../Icons.jsx";
 import AddLeadModal from "../AddLeadModal.jsx";
 import { getEthicalLeadsByPartner } from "../api/getData.js";
-import { createEthicalLead, updatePartnerFirstLoginProfile } from "../api/setData.js";
+import { supabase } from "../../utils/supabase.js";
+import {
+  createEthicalLead,
+  updateEthicalLeadStatus,
+  updatePartnerFirstLoginProfile,
+} from "../api/setData.js";
 import DashboardTab from "../partner/DashboardTab.jsx";
 import LeadsTab from "../partner/LeadsTab.jsx";
 import InvoicesTab from "../partner/InvoicesTab.jsx";
 import SettingsTab from "../partner/SettingsTab.jsx";
+
+function mapPartnerLead(lead) {
+  const date = new Date(lead.joined_at || lead.created_at || lead.submitted_at);
+  return {
+    id: lead.id,
+    client: lead.full_name,
+    company: lead.company,
+    email: lead.email || "—",
+    contactNo: lead.contact_no || "—",
+    svc: lead.service_category,
+    referrer: lead.referrer_name || "—",
+    status: String(lead.status || "pending").trim().toLowerCase(),
+    date: Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-GB"),
+    detail: lead.detail || lead.description || "",
+  };
+}
 
 export default function PartnerApp({
   currentUser,
@@ -19,6 +40,7 @@ export default function PartnerApp({
   const [active, setActive] = useState("dashboard");
   const [showAdd, setShowAdd] = useState(false);
   const [isSavingLead, setIsSavingLead] = useState(false);
+  const [updatingLeadId, setUpdatingLeadId] = useState(null);
   const [leads, setLeads] = useState([]);
   const [profile, setProfile] = useState({
     ssm_no: currentUser?.ssm_no || "",
@@ -43,46 +65,64 @@ export default function PartnerApp({
 
   useEffect(() => {
     let isCurrent = true;
+    let requestId = 0;
+    let hasLoadedLeads = false;
+
+    if (currentUser?.id == null) {
+      setLeads([]);
+      return () => {
+        isCurrent = false;
+      };
+    }
 
     const fetchLeads = async () => {
-      if (currentUser?.id == null) {
-        setLeads([]);
-        return;
-      }
+      const currentRequestId = ++requestId;
 
       try {
         const records = await getEthicalLeadsByPartner(currentUser.id);
-        if (isCurrent) {
-          setLeads(
-            (records ?? []).map((lead) => {
-              const date = new Date(lead.joined_at || lead.created_at || lead.submitted_at);
-              const validDate = !Number.isNaN(date.getTime());
-              return {
-                client: lead.full_name,
-                company: lead.company,
-                email: lead.email || "—",
-                contactNo: lead.contact_no || "—",
-                svc: lead.service_category,
-                referrer: lead.referrer_name || "—",
-                status: String(lead.status || "pending").toLowerCase(),
-                date: validDate ? date.toLocaleDateString("en-GB") : "—",
-                detail: lead.detail || lead.description || "",
-              };
-            }),
-          );
+        if (isCurrent && currentRequestId === requestId) {
+          hasLoadedLeads = true;
+          setLeads((records ?? []).map(mapPartnerLead));
         }
       } catch (error) {
         console.error("Failed to fetch partner leads:", error);
-        if (isCurrent) {
-          setLeads([]);
+        if (isCurrent && currentRequestId === requestId) {
+          if (!hasLoadedLeads) setLeads([]);
           showToast(error.message || "Unable to load your leads");
         }
       }
     };
 
     fetchLeads();
+    const channel = supabase
+      .channel(`partner-leads-${currentUser.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "Ethical_lead",
+          filter: `partner_id=eq.${currentUser.id}`,
+        },
+        fetchLeads,
+      )
+      .subscribe((status, error) => {
+        if (isCurrent && status === "SUBSCRIBED") {
+          fetchLeads();
+          return;
+        }
+        if (
+          isCurrent &&
+          (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+        ) {
+          console.error("Partner lead realtime subscription failed:", error);
+          showToast("Live lead updates are unavailable");
+        }
+      });
+
     return () => {
       isCurrent = false;
+      supabase.removeChannel(channel);
     };
   }, [currentUser?.id, showToast]);
 
@@ -97,19 +137,8 @@ export default function PartnerApp({
         contactNo,
         serviceCategory: svc,
       });
-      const date = new Date(savedLead.joined_at || savedLead.created_at || savedLead.submitted_at);
       setLeads((currentLeads) => [
-        {
-          client: savedLead.full_name,
-          company: savedLead.company,
-          email: savedLead.email || "—",
-          contactNo: savedLead.contact_no || "—",
-          svc: savedLead.service_category,
-          referrer: savedLead.referrer_name || "—",
-          status: String(savedLead.status || "pending").toLowerCase(),
-          date: Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-GB"),
-          detail: savedLead.detail || savedLead.description || "",
-        },
+        mapPartnerLead(savedLead),
         ...currentLeads,
       ]);
       setShowAdd(false);
@@ -119,6 +148,35 @@ export default function PartnerApp({
       showToast(error.message || "Unable to submit lead");
     } finally {
       setIsSavingLead(false);
+    }
+  };
+
+  const changeLeadStatus = async (lead, status) => {
+    setUpdatingLeadId(lead.id);
+    try {
+      const updatedLead = await updateEthicalLeadStatus(
+        lead.id,
+        currentUser?.id,
+        status,
+      );
+      setLeads((currentLeads) =>
+        currentLeads.map((currentLead) =>
+          currentLead.id === lead.id
+            ? {
+                ...currentLead,
+                status: String(updatedLead.status || status)
+                  .trim()
+                  .toLowerCase(),
+              }
+            : currentLead,
+        ),
+      );
+      showToast(status === "ongoing" ? "Lead accepted" : "Lead declined");
+    } catch (error) {
+      console.error("Failed to update partner lead status:", error);
+      showToast(error.message || "Unable to update lead status");
+    } finally {
+      setUpdatingLeadId(null);
     }
   };
 
@@ -265,8 +323,9 @@ export default function PartnerApp({
         {active === "leads" && (
           <LeadsTab
             leads={leads}
-            showToast={showToast}
             onAddLead={() => setShowAdd(true)}
+            onUpdateStatus={changeLeadStatus}
+            updatingLeadId={updatingLeadId}
           />
         )}
         {active === "invoices" && <InvoicesTab />}

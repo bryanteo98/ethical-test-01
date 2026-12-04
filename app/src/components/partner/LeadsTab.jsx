@@ -3,11 +3,20 @@ import { PageHead } from "../Sidebar.jsx";
 import StatusPill from "../StatusPill.jsx";
 import { I } from "../Icons.jsx";
 
-export default function LeadsTab({ leads, onAddLead }) {
+export default function LeadsTab({
+  leads,
+  onAddLead,
+  onUpdateStatus,
+  updatingLeadId,
+}) {
   const [selected, setSelected] = useState(0);
   const [filter, setFilter] = useState("All");
+  const [confirmation, setConfirmation] = useState(null);
   const visible = leads.filter(
-    (lead) => filter === "All" || lead.status === filter.toLowerCase(),
+    (lead) =>
+      filter === "All" ||
+      String(lead.status || "pending").trim().toLowerCase() ===
+        filter.trim().toLowerCase(),
   );
   const selectedLead = leads[selected] ?? leads[0];
   return (
@@ -18,7 +27,7 @@ export default function LeadsTab({ leads, onAddLead }) {
         right={
           <button
             className="action primary"
-            style={{ padding: "10px 24px" }}
+            style={{ padding: "8px 16px" }}
             onClick={onAddLead}
           >
             <I.plus /> Add New Lead
@@ -26,7 +35,7 @@ export default function LeadsTab({ leads, onAddLead }) {
         }
       />
       <div className="ftabs">
-        {["All", "Accepted", "Ongoing", "Completed", "Declined"].map((tab) => (
+        {["All", "Pending", "Ongoing", "Completed", "Declined"].map((tab) => (
           <button
             key={tab}
             className={`ftab ${filter === tab ? "active" : ""}`}
@@ -71,17 +80,102 @@ export default function LeadsTab({ leads, onAddLead }) {
                   <StatusPill status={lead.status} />
                 </td>
                 <td>
-                  <span style={{ color: "var(--orange)", cursor: "pointer" }}>
-                    <I.eye />
-                    &nbsp;&nbsp;
-                    <I.edit />
-                  </span>
+                  {String(lead.status || "pending").trim().toLowerCase() ===
+                  "pending" ? (
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button
+                        type="button"
+                        className="action"
+                        disabled={updatingLeadId != null}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setConfirmation({ lead, status: "ongoing" });
+                        }}
+                      >
+                        Accept
+                      </button>
+                      <button
+                        type="button"
+                        className="action"
+                        disabled={updatingLeadId != null}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setConfirmation({ lead, status: "declined" });
+                        }}
+                      >
+                        Decline
+                      </button>
+                    </div>
+                  ) : (
+                    <span style={{ color: "var(--orange)", cursor: "pointer" }}>
+                      <I.eye />
+                      &nbsp;&nbsp;
+                      <I.edit />
+                    </span>
+                  )}
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      {confirmation && (
+        <div
+          className="modal-overlay"
+          onClick={() => setConfirmation(null)}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lead-status-confirmation-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="lead-status-confirmation-title">
+              Confirm{" "}
+              {confirmation.status === "ongoing" ? "Accept" : "Decline"}
+            </h3>
+            <p
+              style={{
+                marginTop: 8,
+                color: "var(--muted)",
+                font: "400 13px/1.5 Manrope, sans-serif",
+              }}
+            >
+              Are you sure you want to{" "}
+              {confirmation.status === "ongoing" ? "accept" : "decline"}{" "}
+              {confirmation.lead.client}&apos;s lead?
+            </p>
+            <div style={{ display: "flex", gap: 12, marginTop: 24 }}>
+              <button
+                type="button"
+                className="action"
+                style={{
+                  flex: 1,
+                  background: "transparent",
+                  border: "1px solid var(--dark)",
+                }}
+                onClick={() => setConfirmation(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="action primary"
+                style={{ flex: 1 }}
+                disabled={updatingLeadId != null}
+                onClick={() => {
+                  onUpdateStatus(confirmation.lead, confirmation.status);
+                  setConfirmation(null);
+                }}
+              >
+                Confirm{" "}
+                {confirmation.status === "ongoing" ? "Accept" : "Decline"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {selectedLead && (
         <div className="detail-card">
           <div className="detail-card-head">

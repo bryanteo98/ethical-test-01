@@ -6,6 +6,45 @@ import PartnerApp from "./components/dashboards/PartnerApp.jsx";
 import AdminApp from "./components/dashboards/AdminApp.jsx";
 // import { supabase } from "./utils/supabase.js";
 
+const LOGIN_SESSION_KEY = "ethical-login-session";
+const LOGIN_SESSION_TTL = 3 * 24 * 60 * 60 * 1000;
+
+function clearLoginSession() {
+  try {
+    window.localStorage.removeItem(LOGIN_SESSION_KEY);
+  } catch (error) {
+    console.error("Unable to clear the saved login session:", error);
+  }
+}
+
+function readLoginSession() {
+  let savedSession;
+  try {
+    savedSession = window.localStorage.getItem(LOGIN_SESSION_KEY);
+  } catch (error) {
+    console.error("Unable to read the saved login session:", error);
+    return null;
+  }
+  if (!savedSession) return null;
+
+  try {
+    const session = JSON.parse(savedSession);
+    if (
+      !session?.user?.role ||
+      !Number.isFinite(session.expiresAt) ||
+      session.expiresAt <= Date.now()
+    ) {
+      clearLoginSession();
+      return null;
+    }
+    return session;
+  } catch (error) {
+    console.error("Unable to restore the saved login session:", error);
+    clearLoginSession();
+    return null;
+  }
+}
+
 // eslint-disable-next-line no-unused-vars
 function DemoNav({ page, setPage }) {
   const items = [
@@ -61,13 +100,65 @@ export default function App() {
 
   // console.log(notes); // Log the full names of the notes
 
-  const [page, setPage] = useState("landing");
-  const [currentUser, setCurrentUser] = useState(null);
+  const [session, setSession] = useState(readLoginSession);
+  const [page, setPage] = useState(
+    () => session?.user?.role || "landing",
+  );
+  const currentUser = session?.user ?? null;
   const [toast, setToast] = useState(null);
   const showToast = useCallback((msg) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2400);
   }, []);
+
+  const handleAuth = useCallback((user) => {
+    setSession({
+      user,
+      expiresAt: Date.now() + LOGIN_SESSION_TTL,
+    });
+    setPage(user.role || "referrer");
+  }, []);
+
+  const handleUserUpdate = useCallback((user) => {
+    setSession((currentSession) =>
+      currentSession ? { ...currentSession, user } : currentSession,
+    );
+  }, []);
+
+  const handleSignOut = useCallback(() => {
+    clearLoginSession();
+    setSession(null);
+    setPage("login");
+    showToast("Signed out");
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!session) return;
+
+    try {
+      window.localStorage.setItem(
+        LOGIN_SESSION_KEY,
+        JSON.stringify(session),
+      );
+    } catch (error) {
+      console.error("Unable to save the login session:", error);
+      showToast("Unable to remember this session on this device");
+    }
+  }, [session, showToast]);
+
+  useEffect(() => {
+    if (!session) return;
+
+    const expirationTimer = window.setTimeout(() => {
+      clearLoginSession();
+      setSession(null);
+      setPage("login");
+      showToast("Your session expired. Please sign in again.");
+    }, Math.max(0, session.expiresAt - Date.now()));
+
+    return () => window.clearTimeout(expirationTimer);
+  }, [session, showToast]);
+
   useEffect(() => {
     const onKey = (e) => {
       if (
@@ -92,10 +183,7 @@ export default function App() {
         <Login
           setPage={setPage}
           showToast={showToast}
-          onAuth={(user) => {
-            setCurrentUser(user);
-            setPage(user.role || "referrer");
-          }}
+          onAuth={handleAuth}
         />
       )}
       {page === "register" && (
@@ -104,33 +192,21 @@ export default function App() {
       {page === "referrer" && (
         <ReferrerApp
           currentUser={currentUser}
-          onSignOut={() => {
-            setCurrentUser(null);
-            showToast("Signed out");
-            setPage("login");
-          }}
+          onSignOut={handleSignOut}
           showToast={showToast}
         />
       )}
       {page === "partner" && (
         <PartnerApp
           currentUser={currentUser}
-          onUserUpdate={setCurrentUser}
-          onSignOut={() => {
-            setCurrentUser(null);
-            showToast("Signed out");
-            setPage("login");
-          }}
+          onUserUpdate={handleUserUpdate}
+          onSignOut={handleSignOut}
           showToast={showToast}
         />
       )}
       {page === "admin" && (
         <AdminApp
-          onSignOut={() => {
-            setCurrentUser(null);
-            showToast("Signed out");
-            setPage("login");
-          }}
+          onSignOut={handleSignOut}
           showToast={showToast}
         />
       )}

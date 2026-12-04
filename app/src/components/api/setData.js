@@ -363,3 +363,35 @@ export async function createEthicalLead({
 
   return data;
 }
+
+export async function updateEthicalLeadStatus(leadId, partnerId, status) {
+  if (leadId == null || leadId === "") {
+    throw new Error("Lead record is missing an identifier");
+  }
+  if (partnerId == null || partnerId === "") {
+    throw new Error("Partner record is missing an identifier");
+  }
+
+  const normalizedStatus = String(status ?? "").trim().toLowerCase();
+  if (!["ongoing", "declined"].includes(normalizedStatus)) {
+    throw new Error("Unsupported lead status");
+  }
+
+  const { data, error } = await supabase
+    .from("Ethical_lead")
+    .update({ status: normalizedStatus })
+    .eq("id", leadId)
+    .eq("partner_id", partnerId)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error updating Ethical_lead status:", error);
+    throw error;
+  }
+  if (!data) {
+    throw new Error("Lead status was not updated");
+  }
+
+  return data;
+}
