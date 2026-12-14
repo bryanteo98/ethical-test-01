@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import "./UploadPaymentModal.css";
+import Field from "../Field.jsx";
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
 export default function UploadPaymentModal({
   lead,
+  partnerEmail,
   partnerName,
   isUploading,
   onClose,
@@ -12,6 +14,7 @@ export default function UploadPaymentModal({
 }) {
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -51,13 +54,17 @@ export default function UploadPaymentModal({
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!file) {
-      setError("Choose an image before uploading.");
+    if (!file || !password) {
+      setError(
+        !file
+          ? "Choose an image before uploading."
+          : "Enter your password to confirm the upload.",
+      );
       return;
     }
     setError("");
     try {
-      await onUpload(lead, file);
+      await onUpload(lead, file, password);
       onClose();
     } catch (uploadError) {
       setError(
@@ -94,6 +101,15 @@ export default function UploadPaymentModal({
         </p>
 
         <form onSubmit={handleSubmit}>
+          <Field
+            label={`Confirm password for ${partnerEmail}`}
+            name="payment-upload-password"
+            type="password"
+            value={password}
+            onChange={setPassword}
+            placeholder="Account password"
+            required
+          />
           <label className="payment-file-picker">
             <span>{file ? "Choose a different image" : "Choose an image"}</span>
             <input
@@ -136,7 +152,7 @@ export default function UploadPaymentModal({
             <button
               className="action primary"
               type="submit"
-              disabled={isUploading || !file}
+              disabled={isUploading || !file || !password}
             >
               {isUploading ? "Uploading..." : "Upload Payment"}
             </button>

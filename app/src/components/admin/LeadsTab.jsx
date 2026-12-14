@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { PageHead } from "../Sidebar.jsx";
 import StatusPill from "../StatusPill.jsx";
+import PaymentReviewModal from "./PaymentReviewModal.jsx";
 
 function findById(records, id) {
   if (id == null || id === "") return null;
@@ -16,7 +18,10 @@ export default function LeadsTab({
   ethicalLeads,
   ethicalUsers,
   ethicalPartners,
+  adminEmail,
+  onReviewPayment,
 }) {
+  const [paymentLead, setPaymentLead] = useState(null);
   return (
     <>
       <PageHead title="Leads" sub="All leads across the platform." />
@@ -27,6 +32,8 @@ export default function LeadsTab({
             <th>Referrer</th>
             <th>Partner</th>
             <th>Status</th>
+            <th>Payment</th>
+            <th>Action</th>
             <th>Date</th>
           </tr>
         </thead>
@@ -44,6 +51,9 @@ export default function LeadsTab({
                       String(partner.id) === String(lead.assigned_company) ||
                       partner.company_name === lead.assigned_company,
                   );
+            const paymentStatus = String(lead.payment_status || "pending")
+              .trim()
+              .toLowerCase();
 
             return (
               <tr key={lead.id ?? `${lead.full_name}-${lead.joined_at}`}>
@@ -59,6 +69,26 @@ export default function LeadsTab({
                     status={String(lead.status || "pending").toLowerCase()}
                   />
                 </td>
+                <td>
+                  {paymentStatus === "uploaded"
+                    ? "Uploaded"
+                    : paymentStatus === "accepted"
+                      ? "Accepted"
+                      : "Pending"}
+                </td>
+                <td>
+                  {paymentStatus === "uploaded" ? (
+                    <button
+                      type="button"
+                      className="action"
+                      onClick={() => setPaymentLead(lead)}
+                    >
+                      Preview
+                    </button>
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td className="muted">{formatDate(lead.joined_at)}</td>
               </tr>
             );
@@ -66,7 +96,7 @@ export default function LeadsTab({
           {ethicalLeads.length === 0 && (
             <tr>
               <td
-                colSpan="5"
+                colSpan="7"
                 className="muted"
                 style={{ textAlign: "center", padding: 32 }}
               >
@@ -76,6 +106,14 @@ export default function LeadsTab({
           )}
         </tbody>
       </table>
+      {paymentLead && (
+        <PaymentReviewModal
+          lead={paymentLead}
+          adminEmail={adminEmail}
+          onReviewPayment={onReviewPayment}
+          onClose={() => setPaymentLead(null)}
+        />
+      )}
     </>
   );
 }

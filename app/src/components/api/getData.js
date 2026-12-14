@@ -1,7 +1,9 @@
 import { supabase } from "../../utils/supabase.js";
 
 export async function getAllEthicalUsers() {
-  const { data, error } = await supabase.from("Ethical_user").select("*");
+  const { data, error } = await supabase
+    .from("Ethical_user")
+    .select("id, full_name, email, phone_no, tier, total_leads, balance");
 
   if (error) {
     console.error("Error fetching Ethical_user rows:", error);

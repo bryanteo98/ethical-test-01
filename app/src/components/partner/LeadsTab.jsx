@@ -3,6 +3,7 @@ import { PageHead } from "../Sidebar.jsx";
 import StatusPill from "../StatusPill.jsx";
 import { I } from "../Icons.jsx";
 import UploadPaymentModal from "./UploadPaymentModal.jsx";
+import PaymentProofModal from "./PaymentProofModal.jsx";
 
 export default function LeadsTab({
   leads,
@@ -10,13 +11,16 @@ export default function LeadsTab({
   onUpdateStatus,
   updatingLeadId,
   partnerName,
+  partnerEmail,
   onUploadPayment,
   uploadingLeadId,
+  onPreviewPayment,
 }) {
   const [selected, setSelected] = useState(0);
   const [filter, setFilter] = useState("All");
   const [confirmation, setConfirmation] = useState(null);
   const [paymentLead, setPaymentLead] = useState(null);
+  const [proofLead, setProofLead] = useState(null);
   const visible = leads.filter(
     (lead) =>
       filter === "All" ||
@@ -66,6 +70,9 @@ export default function LeadsTab({
             const status = String(lead.status || "pending")
               .trim()
               .toLowerCase();
+            const paymentStatus = String(lead.paymentStatus || "pending")
+              .trim()
+              .toLowerCase();
             return (
               <tr
                 key={index}
@@ -113,6 +120,22 @@ export default function LeadsTab({
                         Decline
                       </button>
                     </div>
+                  ) : paymentStatus === "uploaded" ||
+                    paymentStatus === "accepted" ? (
+                    <button
+                      type="button"
+                      className="action"
+                      aria-label="View uploaded payment proof"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setProofLead(lead);
+                      }}
+                    >
+                      <I.eye />
+                      {paymentStatus === "uploaded"
+                        ? "Payment uploaded · under review"
+                        : "View payment proof"}
+                    </button>
                   ) : status === "ongoing" ? (
                     <button
                       type="button"
@@ -124,13 +147,7 @@ export default function LeadsTab({
                     >
                       Upload Payment
                     </button>
-                  ) : (
-                    <span style={{ color: "var(--orange)", cursor: "pointer" }}>
-                      <I.eye />
-                      &nbsp;&nbsp;
-                      <I.edit />
-                    </span>
-                  )}
+                  ) : null}
                 </td>
               </tr>
             );
@@ -197,10 +214,18 @@ export default function LeadsTab({
       {paymentLead && (
         <UploadPaymentModal
           lead={paymentLead}
+          partnerEmail={partnerEmail}
           partnerName={partnerName}
           isUploading={uploadingLeadId === paymentLead.id}
           onClose={() => setPaymentLead(null)}
           onUpload={onUploadPayment}
+        />
+      )}
+      {proofLead && (
+        <PaymentProofModal
+          lead={proofLead}
+          onPreview={onPreviewPayment}
+          onClose={() => setProofLead(null)}
         />
       )}
       {selectedLead && (

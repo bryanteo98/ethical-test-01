@@ -127,7 +127,11 @@ export function Login({ setPage, showToast, onAuth }) {
       const user = await signInUser({ email, password: pw });
       setLoading(false);
       const role = user.role || "referrer";
-      showToast(`Signed in as ${role}`);
+      showToast(
+        user.paymentSessionError
+          ? `Signed in as ${role}; payment preview unavailable: ${user.paymentSessionError}`
+          : `Signed in as ${role}`,
+      );
       onAuth(user);
     } catch (error) {
       setLoading(false);

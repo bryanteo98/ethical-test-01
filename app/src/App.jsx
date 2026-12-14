@@ -206,6 +206,7 @@ export default function App() {
       )}
       {page === "admin" && (
         <AdminApp
+          currentUser={currentUser}
           onSignOut={handleSignOut}
           showToast={showToast}
         />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Bell } from "../Sidebar.jsx";
 import Field from "../Field.jsx";
 import { I } from "../Icons.jsx";
@@ -8,6 +8,7 @@ import { getEthicalLeadsByPartner } from "../api/getData.js";
 import { supabase } from "../../utils/supabase.js";
 import {
   createEthicalLead,
+  getPartnerPaymentProof,
   updateEthicalLeadStatus,
   updatePartnerFirstLoginProfile,
   uploadPartnerPaymentImage,
@@ -28,6 +29,9 @@ function mapPartnerLead(lead) {
     svc: lead.service_category,
     referrer: lead.referrer_name || "—",
     status: String(lead.status || "pending").trim().toLowerCase(),
+    paymentStatus: String(lead.payment_status || "pending")
+      .trim()
+      .toLowerCase(),
     date: Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-GB"),
     detail: lead.detail || lead.description || "",
   };
@@ -45,6 +49,7 @@ export default function PartnerApp({
   const [updatingLeadId, setUpdatingLeadId] = useState(null);
   const [uploadingLeadId, setUploadingLeadId] = useState(null);
   const [leads, setLeads] = useState([]);
+  const [loadedPartnerId, setLoadedPartnerId] = useState(null);
   const [profile, setProfile] = useState({
     ssm_no: currentUser?.ssm_no || "",
     industry: currentUser?.industry || "",
@@ -60,6 +65,10 @@ export default function PartnerApp({
     { id: "settings", label: "Settings", icon: I.cog },
   ];
   const companyName = currentUser?.company_name || "Partner";
+  const paymentSessionToken = currentUser?.paymentSessionToken;
+  const paymentSessionError = currentUser?.paymentSessionError;
+  const isLoadingLeads =
+    currentUser?.id != null && loadedPartnerId !== currentUser.id;
   const user = {
     name: companyName,
     role: "Partner",
@@ -86,11 +95,15 @@ export default function PartnerApp({
         if (isCurrent && currentRequestId === requestId) {
           hasLoadedLeads = true;
           setLeads((records ?? []).map(mapPartnerLead));
+          setLoadedPartnerId(currentUser.id);
         }
       } catch (error) {
         console.error("Failed to fetch partner leads:", error);
         if (isCurrent && currentRequestId === requestId) {
-          if (!hasLoadedLeads) setLeads([]);
+          if (!hasLoadedLeads) {
+            setLeads([]);
+            setLoadedPartnerId(currentUser.id);
+          }
           showToast(error.message || "Unable to load your leads");
         }
       }
@@ -183,14 +196,41 @@ export default function PartnerApp({
     }
   };
 
-  const uploadPaymentProof = async (lead, file) => {
+  const previewPaymentProof = useCallback(
+    async (lead) => {
+      if (!paymentSessionToken) {
+        throw new Error(
+          paymentSessionError ||
+            "The payment-review function did not issue a partner session token. Check its deployment and function logs.",
+        );
+      }
+      return getPartnerPaymentProof({
+        leadId: lead.id,
+        sessionToken: paymentSessionToken,
+      });
+    },
+    [paymentSessionError, paymentSessionToken],
+  );
+
+  const uploadPaymentProof = async (lead, file, password) => {
     setUploadingLeadId(lead.id);
     try {
-      await uploadPartnerPaymentImage({
-        partnerName: companyName,
+      const updatedLead = await uploadPartnerPaymentImage({
+        email: currentUser?.email,
+        password,
         leadId: lead.id,
         file,
       });
+      setLeads((currentLeads) =>
+        currentLeads.map((currentLead) =>
+          currentLead.id === lead.id
+            ? {
+                ...currentLead,
+                paymentStatus: updatedLead.payment_status,
+              }
+            : currentLead,
+        ),
+      );
       showToast("Payment image uploaded");
     } catch (error) {
       console.error("Failed to upload partner payment image:", error);
@@ -330,35 +370,51 @@ export default function PartnerApp({
       notification={<Bell count={1} />}
     >
       <>
-        {active === "dashboard" && (
-          <DashboardTab
-            leads={leads}
-            companyName={companyName}
-            onAddLead={() => setShowAdd(true)}
-            onViewLeads={() => setActive("leads")}
-            onViewInvoices={() => setActive("invoices")}
-            showToast={showToast}
-          />
-        )}
-        {active === "leads" && (
-          <LeadsTab
-            leads={leads}
-            onAddLead={() => setShowAdd(true)}
-            onUpdateStatus={changeLeadStatus}
-            updatingLeadId={updatingLeadId}
-            partnerName={companyName}
-            onUploadPayment={uploadPaymentProof}
-            uploadingLeadId={uploadingLeadId}
-          />
-        )}
-        {active === "invoices" && <InvoicesTab />}
-        {active === "settings" && <SettingsTab user={currentUser} />}
-        {showAdd && (
-          <AddLeadModal
-            onClose={() => setShowAdd(false)}
-            onSave={saveLead}
-            isSaving={isSavingLead}
-          />
+        {isLoadingLeads ? (
+          <div
+            className="partner-data-loading"
+            role="status"
+            aria-live="polite"
+            aria-busy="true"
+          >
+            <span className="partner-data-loading-spinner" aria-hidden="true" />
+            <span>Loading your dashboard...</span>
+          </div>
+        ) : (
+          <>
+            {active === "dashboard" && (
+              <DashboardTab
+                leads={leads}
+                companyName={companyName}
+                onAddLead={() => setShowAdd(true)}
+                onViewLeads={() => setActive("leads")}
+                onViewInvoices={() => setActive("invoices")}
+                showToast={showToast}
+              />
+            )}
+            {active === "leads" && (
+              <LeadsTab
+                leads={leads}
+                onAddLead={() => setShowAdd(true)}
+                onUpdateStatus={changeLeadStatus}
+                updatingLeadId={updatingLeadId}
+                partnerName={companyName}
+                partnerEmail={currentUser?.email}
+                onUploadPayment={uploadPaymentProof}
+                uploadingLeadId={uploadingLeadId}
+                onPreviewPayment={previewPaymentProof}
+              />
+            )}
+            {active === "invoices" && <InvoicesTab />}
+            {active === "settings" && <SettingsTab user={currentUser} />}
+            {showAdd && (
+              <AddLeadModal
+                onClose={() => setShowAdd(false)}
+                onSave={saveLead}
+                isSaving={isSavingLead}
+              />
+            )}
+          </>
         )}
       </>
     </MobileDashboard>

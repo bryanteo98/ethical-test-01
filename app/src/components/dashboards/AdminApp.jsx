@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Bell } from "../Sidebar.jsx";
 import { I } from "../Icons.jsx";
 import MobileDashboard from "../mobile/MobileDashboard.jsx";
@@ -7,7 +7,11 @@ import {
   getAllEthicalPartners,
   getAllEthicalUsers,
 } from "../api/getData.js";
-import { updateEthicalPartnerStatus } from "../api/setData.js";
+import { supabase } from "../../utils/supabase.js";
+import {
+  reviewPartnerPayment,
+  updateEthicalPartnerStatus,
+} from "../api/setData.js";
 import OverviewTab from "../admin/OverviewTab.jsx";
 import UsersTab from "../admin/UsersTab.jsx";
 import LeadsTab from "../admin/LeadsTab.jsx";
@@ -16,7 +20,7 @@ import VouchersTab from "../admin/VouchersTab.jsx";
 import WithdrawalsTab from "../admin/WithdrawalsTab.jsx";
 import SettingsTab from "../admin/SettingsTab.jsx";
 
-export default function AdminApp({ onSignOut, showToast }) {
+export default function AdminApp({ currentUser, onSignOut, showToast }) {
   const [active, setActive] = useState("overview");
   const [ethicalUsers, setEthicalUsers] = useState([]);
   const [ethicalPartners, setEthicalPartners] = useState([]);
@@ -60,6 +64,48 @@ export default function AdminApp({ onSignOut, showToast }) {
     }
   };
 
+  const reviewLeadPayment = useCallback(async (lead, action, password) => {
+    if (action === "preview" && !currentUser?.paymentSessionToken) {
+      throw new Error(
+        currentUser?.paymentSessionError ||
+          "The payment-review function did not issue an admin session token. Check its deployment and function logs.",
+      );
+    }
+
+    const result = await reviewPartnerPayment({
+      action,
+      email: currentUser?.email,
+      password,
+      leadId: lead.id,
+      sessionToken: currentUser?.paymentSessionToken,
+    });
+
+    if (result.lead) {
+      setEthicalLeads((currentLeads) =>
+        currentLeads.map((currentLead) =>
+          currentLead.id === result.lead.id
+            ? { ...currentLead, ...result.lead }
+            : currentLead,
+        ),
+      );
+    }
+
+    if (result.warning) {
+      showToast(result.warning);
+    } else if (action === "accept") {
+      showToast("Payment accepted; lead completed");
+    } else if (action === "decline") {
+      showToast("Payment declined; partner can upload again");
+    }
+
+    return result;
+  }, [
+    currentUser?.email,
+    currentUser?.paymentSessionError,
+    currentUser?.paymentSessionToken,
+    showToast,
+  ]);
+
   useEffect(() => {
     const fetchPartners = async () => {
       try {
@@ -75,18 +121,57 @@ export default function AdminApp({ onSignOut, showToast }) {
   }, []);
 
   useEffect(() => {
+    if (active !== "leads") return undefined;
+
+    let isCurrent = true;
+    let requestId = 0;
+
     const fetchLeads = async () => {
+      const currentRequestId = ++requestId;
       try {
         const leads = await getAllEthicalLeads();
-        setEthicalLeads(leads ?? []);
+        if (isCurrent && currentRequestId === requestId) {
+          setEthicalLeads(leads ?? []);
+        }
       } catch (error) {
         console.error("Failed to fetch ethical leads:", error);
-        showToast(error.message || "Unable to load leads");
+        if (isCurrent && currentRequestId === requestId) {
+          showToast(error.message || "Unable to load leads");
+        }
       }
     };
 
     fetchLeads();
-  }, [showToast]);
+    const channel = supabase
+      .channel("admin-leads")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "Ethical_lead",
+        },
+        fetchLeads,
+      )
+      .subscribe((status, error) => {
+        if (isCurrent && status === "SUBSCRIBED") {
+          fetchLeads();
+          return;
+        }
+        if (
+          isCurrent &&
+          (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+        ) {
+          console.error("Admin lead realtime subscription failed:", error);
+          showToast("Live lead updates are unavailable");
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+      supabase.removeChannel(channel);
+    };
+  }, [active, showToast]);
 
   const nav = [
     { id: "overview", label: "Overview", icon: I.grid },
@@ -136,6 +221,8 @@ export default function AdminApp({ onSignOut, showToast }) {
             ethicalLeads={ethicalLeads}
             ethicalUsers={ethicalUsers}
             ethicalPartners={ethicalPartners}
+            adminEmail={currentUser?.email || ""}
+            onReviewPayment={reviewLeadPayment}
           />
         )}
         {active === "invoices" && <InvoicesTab />}

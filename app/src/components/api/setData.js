@@ -1,8 +1,8 @@
 import { supabase } from "../../utils/supabase.js";
 
 const HASH_ITERATIONS = 310000;
-const PARTNER_FILES_BUCKET = "Partner Files";
 const MAX_PAYMENT_IMAGE_SIZE = 10 * 1024 * 1024;
+const PAYMENT_REVIEW_FUNCTION = "payment-review";
 
 function toBase64(bytes) {
   return btoa(String.fromCharCode(...new Uint8Array(bytes)));
@@ -151,6 +151,43 @@ export async function signInUser({ email, password }) {
   safeUser.role = isPartner
     ? "partner"
     : userAccount?.role || userAccount?.type || "referrer";
+  if (
+    ["admin", "administrator"].includes(
+      String(safeUser.role).trim().toLowerCase(),
+    )
+  ) {
+    try {
+      const paymentSession = await invokePaymentReview({
+        action: "create-session",
+        email: normalizedEmail,
+        password,
+        role: "admin",
+      });
+      if (!paymentSession?.sessionToken) {
+        throw new Error("No administrator payment session was returned");
+      }
+      safeUser.paymentSessionToken = paymentSession.sessionToken;
+    } catch (error) {
+      console.error("Unable to create an administrator payment session:", error);
+      safeUser.paymentSessionError = error.message;
+    }
+  } else if (String(safeUser.role).trim().toLowerCase() === "partner") {
+    try {
+      const paymentSession = await invokePaymentReview({
+        action: "create-session",
+        email: normalizedEmail,
+        password,
+        role: "partner",
+      });
+      if (!paymentSession?.sessionToken) {
+        throw new Error("No partner payment session was returned");
+      }
+      safeUser.paymentSessionToken = paymentSession.sessionToken;
+    } catch (error) {
+      console.error("Unable to create a partner payment session:", error);
+      safeUser.paymentSessionError = error.message;
+    }
+  }
   return safeUser;
 }
 
@@ -398,38 +435,9 @@ export async function updateEthicalLeadStatus(leadId, partnerId, status) {
   return data;
 }
 
-function sanitizeStoragePathSegment(value) {
-  return [...String(value ?? "")
-    .trim()
-    .normalize("NFKC")]
-    .map((character) => {
-      const codePoint = character.charCodeAt(0);
-      return "/\\?#%".includes(character) || codePoint <= 31 || codePoint === 127
-        ? "_"
-        : character;
-    })
-    .join("");
-}
-
-function storagePathSegment(value, label) {
-  const segment = sanitizeStoragePathSegment(value);
-
-  if (!segment || segment === "." || segment === "..") {
-    throw new Error(`${label} is required to upload a payment image`);
-  }
-
-  return segment;
-}
-
-function createUploadId() {
-  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  return Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) =>
-    value.toString(16),
-  ).join("-");
-}
-
 export async function uploadPartnerPaymentImage({
-  partnerName,
+  email,
+  password,
   leadId,
   file,
 }) {
@@ -448,24 +456,81 @@ export async function uploadPartnerPaymentImage({
   if (file.size > MAX_PAYMENT_IMAGE_SIZE) {
     throw new Error("The image must be 10 MB or smaller");
   }
-
-  const partnerFolder = storagePathSegment(partnerName, "Partner name");
-  const leadFolder = storagePathSegment(leadId, "Lead ID");
-  const fileName = sanitizeStoragePathSegment(file.name);
-  const path = `${partnerFolder}/Lead-${leadFolder}/${Date.now()}-${createUploadId()}-${fileName || "payment-image"}`;
-
-  const { data, error } = await supabase.storage
-    .from(PARTNER_FILES_BUCKET)
-    .upload(path, file, {
-      cacheControl: "3600",
-      contentType: file.type,
-      upsert: false,
-    });
-
-  if (error) {
-    console.error("Error uploading partner payment image:", error);
-    throw error;
+  if (!email?.trim() || !password) {
+    throw new Error("Confirm your password to upload payment proof");
   }
 
+  const formData = new FormData();
+  formData.append("action", "upload");
+  formData.append("email", email.trim().toLowerCase());
+  formData.append("password", password);
+  formData.append("leadId", String(leadId));
+  formData.append("file", file);
+
+  const result = await invokePaymentReview(formData);
+  return result.lead;
+}
+
+export async function reviewPartnerPayment({
+  action,
+  email,
+  password,
+  leadId,
+  sessionToken,
+}) {
+  if (!["preview", "accept", "decline"].includes(action)) {
+    throw new Error("Unsupported payment review action");
+  }
+  if (action === "preview" && !sessionToken) {
+    throw new Error(
+      "Payment preview is unavailable. Check that the payment-review Edge Function is deployed, then sign in again.",
+    );
+  }
+  if (action !== "preview" && (!email?.trim() || !password)) {
+    throw new Error("Confirm your administrator password to continue");
+  }
+  if (leadId == null || leadId === "") {
+    throw new Error("Lead record is missing an identifier");
+  }
+
+  const body = {
+    action,
+    leadId: String(leadId),
+  };
+  if (action === "preview") {
+    body.sessionToken = sessionToken;
+  } else {
+    body.email = email.trim().toLowerCase();
+    body.password = password;
+  }
+  return invokePaymentReview(body);
+}
+
+export async function getPartnerPaymentProof({ leadId, sessionToken }) {
+  if (!sessionToken) {
+    throw new Error(
+      "Payment preview is unavailable. Check that the payment-review Edge Function is deployed, then sign in again.",
+    );
+  }
+  if (leadId == null || leadId === "") {
+    throw new Error("Lead record is missing an identifier");
+  }
+  return invokePaymentReview({
+    action: "partner-preview",
+    leadId: String(leadId),
+    sessionToken,
+  });
+}
+
+async function invokePaymentReview(body) {
+  const { data, error } = await supabase.functions.invoke(
+    PAYMENT_REVIEW_FUNCTION,
+    { body },
+  );
+  if (error?.name === "FunctionsHttpError") {
+    const responseBody = await error.context.json();
+    throw new Error(responseBody.error || error.message);
+  }
+  if (error) throw error;
   return data;
 }
