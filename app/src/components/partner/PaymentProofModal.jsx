@@ -39,11 +39,11 @@ export default function PaymentProofModal({ lead, onPreview, onClose }) {
         <p className="muted" style={{ margin: "8px 0 16px" }}>
           {lead.client} · {lead.company}
         </p>
-        <p className="muted" style={{ margin: "0 0 16px" }}>
+        {/* <p className="muted" style={{ margin: "0 0 16px" }}>
           {lead.paymentStatus === "accepted"
             ? "Payment accepted"
             : "Payment uploaded · under review"}
-        </p>
+        </p> */}
         {isLoading && (
           <div
             className="payment-proof-loading"
