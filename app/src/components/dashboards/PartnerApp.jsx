@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import Sidebar, { Bell } from "../Sidebar.jsx";
+import { Bell } from "../Sidebar.jsx";
 import Field from "../Field.jsx";
 import { I } from "../Icons.jsx";
 import AddLeadModal from "../AddLeadModal.jsx";
+import MobileDashboard from "../mobile/MobileDashboard.jsx";
 import { getEthicalLeadsByPartner } from "../api/getData.js";
 import { supabase } from "../../utils/supabase.js";
 import {
@@ -300,16 +301,15 @@ export default function PartnerApp({
   }
 
   return (
-    <div className="app">
-      <Sidebar
-        nav={nav}
-        active={active}
-        onNav={setActive}
-        user={user}
-        onSignOut={onSignOut}
-      />
-      <main className="main">
-        <Bell count={1} />
+    <MobileDashboard
+      nav={nav}
+      active={active}
+      onNav={setActive}
+      user={user}
+      onSignOut={onSignOut}
+      notification={<Bell count={1} />}
+    >
+      <>
         {active === "dashboard" && (
           <DashboardTab
             leads={leads}
@@ -337,7 +337,7 @@ export default function PartnerApp({
             isSaving={isSavingLead}
           />
         )}
-      </main>
-    </div>
+      </>
+    </MobileDashboard>
   );
 }

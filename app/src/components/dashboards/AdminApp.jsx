@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import Sidebar, { Bell } from "../Sidebar.jsx";
+import { Bell } from "../Sidebar.jsx";
 import { I } from "../Icons.jsx";
+import MobileDashboard from "../mobile/MobileDashboard.jsx";
 import {
   getAllEthicalLeads,
   getAllEthicalPartners,
@@ -99,15 +100,13 @@ export default function AdminApp({ onSignOut, showToast }) {
   const user = { name: "Admin", role: "Administrator", initial: "A" };
 
   return (
-    <div className="app">
-      <Sidebar
-        nav={nav}
-        active={active}
-        onNav={setActive}
-        user={user}
-        onSignOut={onSignOut}
-      />
-      <main className="main">
+    <MobileDashboard
+      nav={nav}
+      active={active}
+      onNav={setActive}
+      user={user}
+      onSignOut={onSignOut}
+      notification={
         <Bell
           count={unapprovedPartners.length > 0 ? 1 : 0}
           showZero
@@ -117,6 +116,9 @@ export default function AdminApp({ onSignOut, showToast }) {
             setActive("users");
           }}
         />
+      }
+    >
+      <>
         {active === "overview" && (
           <OverviewTab onNavigate={setActive} showToast={showToast} />
         )}
@@ -140,7 +142,7 @@ export default function AdminApp({ onSignOut, showToast }) {
         {active === "vouchers" && <VouchersTab />}
         {active === "withdrawals" && <WithdrawalsTab showToast={showToast} />}
         {active === "settings" && <SettingsTab />}
-      </main>
-    </div>
+      </>
+    </MobileDashboard>
   );
 }

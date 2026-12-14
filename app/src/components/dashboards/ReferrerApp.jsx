@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import Sidebar, { Bell } from "../Sidebar.jsx";
+import { Bell } from "../Sidebar.jsx";
 import { I } from "../Icons.jsx";
 import AddLeadModal from "../AddLeadModal.jsx";
+import MobileDashboard from "../mobile/MobileDashboard.jsx";
 import { getEthicalLeadsByReferrer } from "../api/getData.js";
 import { createEthicalLead } from "../api/setData.js";
 import DashboardTab from "../referrer/DashboardTab.jsx";
@@ -115,16 +116,15 @@ export default function ReferrerApp({ currentUser, onSignOut, showToast }) {
   };
 
   return (
-    <div className="app">
-      <Sidebar
-        nav={nav}
-        active={active}
-        onNav={handleNav}
-        user={user}
-        onSignOut={onSignOut}
-      />
-      <main className="main">
-        <Bell count={2} />
+    <MobileDashboard
+      nav={nav}
+      active={active}
+      onNav={handleNav}
+      user={user}
+      onSignOut={onSignOut}
+      notification={<Bell count={2} />}
+    >
+      <>
         {active === "dashboard" && (
           <DashboardTab
             user={user}
@@ -150,7 +150,7 @@ export default function ReferrerApp({ currentUser, onSignOut, showToast }) {
             isSaving={isSavingLead}
           />
         )}
-      </main>
-    </div>
+      </>
+    </MobileDashboard>
   );
 }
