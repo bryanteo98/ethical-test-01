@@ -2,16 +2,21 @@ import { useState } from "react";
 import { PageHead } from "../Sidebar.jsx";
 import StatusPill from "../StatusPill.jsx";
 import { I } from "../Icons.jsx";
+import UploadPaymentModal from "./UploadPaymentModal.jsx";
 
 export default function LeadsTab({
   leads,
   onAddLead,
   onUpdateStatus,
   updatingLeadId,
+  partnerName,
+  onUploadPayment,
+  uploadingLeadId,
 }) {
   const [selected, setSelected] = useState(0);
   const [filter, setFilter] = useState("All");
   const [confirmation, setConfirmation] = useState(null);
+  const [paymentLead, setPaymentLead] = useState(null);
   const visible = leads.filter(
     (lead) =>
       filter === "All" ||
@@ -58,6 +63,9 @@ export default function LeadsTab({
         <tbody>
           {visible.map((lead) => {
             const index = leads.indexOf(lead);
+            const status = String(lead.status || "pending")
+              .trim()
+              .toLowerCase();
             return (
               <tr
                 key={index}
@@ -80,8 +88,7 @@ export default function LeadsTab({
                   <StatusPill status={lead.status} />
                 </td>
                 <td>
-                  {String(lead.status || "pending").trim().toLowerCase() ===
-                  "pending" ? (
+                  {status === "pending" ? (
                     <div style={{ display: "flex", gap: 8 }}>
                       <button
                         type="button"
@@ -106,6 +113,17 @@ export default function LeadsTab({
                         Decline
                       </button>
                     </div>
+                  ) : status === "ongoing" ? (
+                    <button
+                      type="button"
+                      className="action primary"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setPaymentLead(lead);
+                      }}
+                    >
+                      Upload Payment
+                    </button>
                   ) : (
                     <span style={{ color: "var(--orange)", cursor: "pointer" }}>
                       <I.eye />
@@ -175,6 +193,15 @@ export default function LeadsTab({
             </div>
           </div>
         </div>
+      )}
+      {paymentLead && (
+        <UploadPaymentModal
+          lead={paymentLead}
+          partnerName={partnerName}
+          isUploading={uploadingLeadId === paymentLead.id}
+          onClose={() => setPaymentLead(null)}
+          onUpload={onUploadPayment}
+        />
       )}
       {selectedLead && (
         <div className="detail-card">

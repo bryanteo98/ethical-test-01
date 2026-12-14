@@ -10,6 +10,7 @@ import {
   createEthicalLead,
   updateEthicalLeadStatus,
   updatePartnerFirstLoginProfile,
+  uploadPartnerPaymentImage,
 } from "../api/setData.js";
 import DashboardTab from "../partner/DashboardTab.jsx";
 import LeadsTab from "../partner/LeadsTab.jsx";
@@ -42,6 +43,7 @@ export default function PartnerApp({
   const [showAdd, setShowAdd] = useState(false);
   const [isSavingLead, setIsSavingLead] = useState(false);
   const [updatingLeadId, setUpdatingLeadId] = useState(null);
+  const [uploadingLeadId, setUploadingLeadId] = useState(null);
   const [leads, setLeads] = useState([]);
   const [profile, setProfile] = useState({
     ssm_no: currentUser?.ssm_no || "",
@@ -178,6 +180,24 @@ export default function PartnerApp({
       showToast(error.message || "Unable to update lead status");
     } finally {
       setUpdatingLeadId(null);
+    }
+  };
+
+  const uploadPaymentProof = async (lead, file) => {
+    setUploadingLeadId(lead.id);
+    try {
+      await uploadPartnerPaymentImage({
+        partnerName: companyName,
+        leadId: lead.id,
+        file,
+      });
+      showToast("Payment image uploaded");
+    } catch (error) {
+      console.error("Failed to upload partner payment image:", error);
+      showToast(error?.message || "Unable to upload payment image");
+      throw error;
+    } finally {
+      setUploadingLeadId(null);
     }
   };
 
@@ -326,6 +346,9 @@ export default function PartnerApp({
             onAddLead={() => setShowAdd(true)}
             onUpdateStatus={changeLeadStatus}
             updatingLeadId={updatingLeadId}
+            partnerName={companyName}
+            onUploadPayment={uploadPaymentProof}
+            uploadingLeadId={uploadingLeadId}
           />
         )}
         {active === "invoices" && <InvoicesTab />}

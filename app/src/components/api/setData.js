@@ -1,6 +1,8 @@
 import { supabase } from "../../utils/supabase.js";
 
 const HASH_ITERATIONS = 310000;
+const PARTNER_FILES_BUCKET = "Partner Files";
+const MAX_PAYMENT_IMAGE_SIZE = 10 * 1024 * 1024;
 
 function toBase64(bytes) {
   return btoa(String.fromCharCode(...new Uint8Array(bytes)));
@@ -391,6 +393,78 @@ export async function updateEthicalLeadStatus(leadId, partnerId, status) {
   }
   if (!data) {
     throw new Error("Lead status was not updated");
+  }
+
+  return data;
+}
+
+function sanitizeStoragePathSegment(value) {
+  return [...String(value ?? "")
+    .trim()
+    .normalize("NFKC")]
+    .map((character) => {
+      const codePoint = character.charCodeAt(0);
+      return "/\\?#%".includes(character) || codePoint <= 31 || codePoint === 127
+        ? "_"
+        : character;
+    })
+    .join("");
+}
+
+function storagePathSegment(value, label) {
+  const segment = sanitizeStoragePathSegment(value);
+
+  if (!segment || segment === "." || segment === "..") {
+    throw new Error(`${label} is required to upload a payment image`);
+  }
+
+  return segment;
+}
+
+function createUploadId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) =>
+    value.toString(16),
+  ).join("-");
+}
+
+export async function uploadPartnerPaymentImage({
+  partnerName,
+  leadId,
+  file,
+}) {
+  if (leadId == null || leadId === "") {
+    throw new Error("Lead record is missing an identifier");
+  }
+  if (!file || typeof file.name !== "string") {
+    throw new Error("Choose an image to upload");
+  }
+  if (!file.type?.startsWith("image/")) {
+    throw new Error("The selected file must be an image");
+  }
+  if (file.size <= 0) {
+    throw new Error("The selected image is empty");
+  }
+  if (file.size > MAX_PAYMENT_IMAGE_SIZE) {
+    throw new Error("The image must be 10 MB or smaller");
+  }
+
+  const partnerFolder = storagePathSegment(partnerName, "Partner name");
+  const leadFolder = storagePathSegment(leadId, "Lead ID");
+  const fileName = sanitizeStoragePathSegment(file.name);
+  const path = `${partnerFolder}/Lead-${leadFolder}/${Date.now()}-${createUploadId()}-${fileName || "payment-image"}`;
+
+  const { data, error } = await supabase.storage
+    .from(PARTNER_FILES_BUCKET)
+    .upload(path, file, {
+      cacheControl: "3600",
+      contentType: file.type,
+      upsert: false,
+    });
+
+  if (error) {
+    console.error("Error uploading partner payment image:", error);
+    throw error;
   }
 
   return data;
